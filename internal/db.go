@@ -1,25 +1,31 @@
 package internal
 
 import (
+	"context"
 	"database/sql"
-	"fmt"
-	"os"
 
+	"github.com/FallPrediction/task-crud/internal/domain"
 	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/driver/pgdriver"
+	"github.com/uptrace/bun/dialect/sqlitedialect"
+	_ "modernc.org/sqlite"
 )
 
 func NewDB() *bun.DB {
-	sqldb := sql.OpenDB(pgdriver.NewConnector(
-		pgdriver.WithDSN(fmt.Sprintf(
-			"%s://%s:%s@%s:%s/%s?sslmode=disable",
-			os.Getenv("DB_DRIVER"),
-			os.Getenv("DB_USERNAME"),
-			os.Getenv("DB_PASSWORD"),
-			os.Getenv("DB_HOST"),
-			os.Getenv("DB_PORT"),
-			os.Getenv("DB_DATABASE"),
-		))))
-	return bun.NewDB(sqldb, pgdialect.New())
+	sqldb, err := sql.Open("sqlite", "file::memory:?cache=shared")
+	if err != nil {
+		panic(err)
+	}
+
+	sqldb.SetMaxOpenConns(1)
+
+	db := bun.NewDB(sqldb, sqlitedialect.New())
+	_, err = db.NewCreateTable().
+		Model((*domain.Task)(nil)).
+		IfNotExists().
+		Exec(context.Background())
+	if err != nil {
+		panic(err)
+	}
+
+	return db
 }
